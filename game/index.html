@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfall Colony — a colony sim</title>
+<style>
+  :root { --panel: rgba(20, 32, 18, 0.92); --panel2: rgba(32, 50, 28, 0.92); --line: #4a6b3f; --gold: #ffd76a; --ink: #f2f5e9; --dim: #b9c8a8; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #22351f; font-family: Verdana, Geneva, sans-serif; color: var(--ink); }
+  #app { position: fixed; inset: 0; }
+  #app canvas { display: block; }
+  .bar { position: fixed; left: 0; right: 0; top: 0; height: 56px; display: flex; align-items: center; gap: 10px;
+    padding: 0 12px; background: var(--panel); border-bottom: 2px solid var(--line); z-index: 10; }
+  .bar h1 { font-size: 17px; margin: 0; letter-spacing: 0.5px; white-space: nowrap; }
+  .bar h1 span { color: var(--gold); }
+  .res { display: flex; align-items: center; gap: 6px; background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 8px; padding: 5px 9px; font-size: 14px; font-weight: bold; white-space: nowrap; }
+  .res small { font-weight: normal; color: var(--dim); font-size: 10px; display: block; line-height: 1; }
+  .res .ic { font-size: 16px; }
+  .daybox { margin-left: auto; text-align: right; line-height: 1.25; }
+  .daybox b { font-size: 15px; }
+  .daybox small { color: var(--dim); font-size: 11px; display: block; }
+  .clockbar { width: 130px; height: 6px; background: #101c0e; border-radius: 3px; overflow: hidden; margin-top: 3px; }
+  .clockbar i { display: block; height: 100%; background: var(--gold); }
+  .ctl { display: flex; gap: 4px; }
+  .ctl button, .card button { cursor: pointer; border: 1px solid var(--line); background: var(--panel2); color: var(--ink);
+    border-radius: 6px; padding: 5px 9px; font-size: 13px; font-family: inherit; }
+  .ctl button.on { background: var(--gold); color: #221a05; font-weight: bold; border-color: var(--gold); }
+  #side { position: fixed; left: 10px; top: 66px; width: 198px; z-index: 10; display: flex; flex-direction: column; gap: 8px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; }
+  .panel h2 { font-size: 12px; margin: 0 0 6px; text-transform: uppercase; letter-spacing: 1px; color: var(--gold); }
+  .panel ul { margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 1.5; }
+  .panel li.done { color: #8fce55; text-decoration: line-through; }
+  .panel li .who { color: var(--dim); }
+  #log li { color: var(--dim); font-size: 11px; }
+  #log li:first-child { color: var(--ink); }
+  #buildbar { position: fixed; left: 218px; right: 10px; bottom: 10px; z-index: 10; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+  #buildbar h2 { font-size: 12px; margin: 0 0 6px; text-transform: uppercase; letter-spacing: 1px; color: var(--gold); display: inline; }
+  #buildbar .hint { font-size: 11px; color: var(--dim); margin-left: 8px; }
+  .cards { display: flex; gap: 8px; margin-top: 6px; }
+  .card { flex: 1; background: var(--panel2); border: 2px solid var(--line); border-radius: 9px; padding: 6px 7px;
+    cursor: pointer; text-align: center; min-width: 0; }
+  .card:hover { border-color: var(--gold); }
+  .card.sel { border-color: var(--gold); background: #4a3f14; box-shadow: 0 0 0 1px var(--gold); }
+  .card.cant { opacity: 0.45; }
+  .card .ic { font-size: 20px; }
+  .card b { display: block; font-size: 12px; margin-top: 1px; }
+  .card small { display: block; font-size: 10px; color: var(--dim); line-height: 1.35; }
+  .card .cost { color: var(--gold); font-weight: bold; }
+  #event { position: fixed; left: 50%; top: 66px; transform: translateX(-50%); z-index: 11; width: 460px;
+    background: #3a2c10; border: 2px solid var(--gold); border-radius: 12px; padding: 10px 14px; display: none; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+  #event h2 { margin: 0 0 4px; font-size: 15px; color: var(--gold); }
+  #event p { margin: 0; font-size: 12.5px; line-height: 1.45; }
+  #event button { float: right; }
+  #toast { position: fixed; right: 12px; top: 66px; z-index: 11; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  #toast div { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 12px; }
+  #overlay { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; background: rgba(10, 18, 8, 0.72); }
+  #overlay .box { background: var(--panel); border: 2px solid var(--gold); border-radius: 14px; padding: 22px 28px; max-width: 520px; text-align: center; }
+  #overlay h2 { margin: 0 0 8px; color: var(--gold); }
+  #overlay p { font-size: 13px; line-height: 1.6; color: var(--ink); }
+  #overlay button { margin-top: 10px; cursor: pointer; border: 1px solid var(--gold); background: var(--gold); color: #221a05;
+    border-radius: 8px; padding: 8px 18px; font-size: 14px; font-weight: bold; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+<link rel="icon" href="data:,">
+<script type="importmap">
+{ "imports": { "pixi.js": "./vendor/pixi.mjs" } }
+</script>
+</head>
+<body>
+<div id="app"></div>
+
+<header class="bar">
+  <h1>🏕️ EMBERFALL <span>COLONY</span></h1>
+  <div class="res"><span class="ic">🌾</span><span><span id="r-food">60</span><small>FOOD</small></span></div>
+  <div class="res"><span class="ic">🪵</span><span><span id="r-wood">50</span><small>WOOD</small></span></div>
+  <div class="res"><span class="ic">🪨</span><span><span id="r-stone">30</span><small>STONE</small></span></div>
+  <div class="res"><span class="ic">🪙</span><span><span id="r-gold">5</span><small>GOLD</small></span></div>
+  <div class="res"><span class="ic">👥</span><span><span id="r-pop">5/8</span><small>PEOPLE</small></span></div>
+  <div class="res"><span class="ic">😊</span><span><span id="r-happy">72%</span><small>MOOD</small></span></div>
+  <div class="daybox">
+    <b id="r-day">Day 1 · Spring</b>
+    <small id="r-clock">☀️ Morning · Score 0</small>
+    <div class="clockbar"><i id="r-daybar" style="width:25%"></i></div>
+  </div>
+  <div class="ctl">
+    <button id="btn-pause" title="Pause (Space)">⏸</button>
+    <button id="btn-s1" class="on" title="Normal speed">1×</button>
+    <button id="btn-s2" title="Fast">2×</button>
+    <button id="btn-s3" title="Fastest">3×</button>
+    <button id="btn-help" title="How to play">?</button>
+  </div>
+</header>
+
+<aside id="side">
+  <div class="panel"><h2>🎯 Colony Goals</h2><ul id="goals"></ul></div>
+  <div class="panel"><h2>👥 Colonists</h2><ul id="people"></ul></div>
+  <div class="panel"><h2>📜 Chronicle</h2><ul id="log"></ul></div>
+</aside>
+
+<div id="event"><button id="event-x">✕</button><h2 id="event-title"></h2><p id="event-text"></p></div>
+<div id="toast"></div>
+
+<footer id="buildbar">
+  <h2>🔨 Build Menu</h2><span class="hint" id="build-hint">Click a building, then click a free tile. Keys 1–8 pick, Esc cancels, Space pauses.</span>
+  <div class="cards" id="cards"></div>
+</footer>
+
+<div id="overlay"><div class="box">
+  <h2 id="ov-title">Welcome to Emberfall</h2>
+  <p id="ov-text"></p>
+  <button id="ov-btn">Keep building</button>
+</div></div>
+
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
